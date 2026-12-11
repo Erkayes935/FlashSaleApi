@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlashSaleX — Live Flash Sale & Midtrans Checkout Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <nav class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="bg-amber-500 text-slate-950 font-black px-2.5 py-1 rounded text-sm">FLASH SALE</span>
+        <h1 class="font-bold text-lg text-white">Order Fulfillment & Midtrans Demo</h1>
+      </div>
+      <div class="flex items-center gap-3 text-sm">
+        <a href="/swagger" target="_blank" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 font-medium">Swagger Docs</a>
+        <span id="userBadge" class="px-3 py-1.5 rounded bg-slate-800 text-slate-300">Not Logged In</span>
+        <button id="logoutBtn" onclick="logout()" class="hidden px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div id="toast" class="hidden p-4 rounded-lg border text-sm font-medium"></div>
+
+    <section id="authPanel" class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 flex-1">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Full Name (Register)</label>
+            <input id="authName" type="text" placeholder="Refia Customer" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Email</label>
+            <input id="authEmail" type="email" placeholder="customer@test.com" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Password</label>
+            <input id="authPassword" type="password" placeholder="Password123!" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Role (Register)</label>
+            <select id="authRole" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
+              <option value="1">Customer</option>
+              <option value="2">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="login()" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm">Login</button>
+          <button onclick="register()" class="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm">Register</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="flex gap-2 border-b border-slate-800 pb-2">
+      <button onclick="switchTab('storefront')" id="tab-storefront" class="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm">Live Flash Sales</button>
+      <button onclick="switchTab('orders')" id="tab-orders" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold text-sm">My Orders & Payment</button>
+      <button onclick="switchTab('admin')" id="tab-admin" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold text-sm">Admin: Create Event</button>
+    </div>
+
+    <section id="view-storefront" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-bold">Active Flash Sale Events</h2>
+        <button onclick="loadActiveSales()" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium">Refresh Stock</button>
+      </div>
+      <div id="eventsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <section id="view-orders" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-bold">My Orders & Midtrans Webhook Simulator</h2>
+        <button onclick="loadMyOrders()" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium">Refresh Orders</button>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-3">
+        <div class="flex-1 w-full">
+          <label class="block text-xs text-slate-400 mb-1">Midtrans Sandbox ServerKey (for SHA-512 Webhook Simulation)</label>
+          <input id="simServerKey" type="password" placeholder="SB-Mid-server-..." class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <p class="text-xs text-slate-400 sm:max-w-xs">Click <b>Simulate Pay (SHA-512)</b> on a Pending order to verify payment via <code>/api/webhooks/midtrans</code>.</p>
+      </div>
+      <div id="ordersContainer" class="space-y-3"></div>
+    </section>
+
+    <section id="view-admin" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <h2 class="text-xl font-bold">Create New Flash Sale Event (Admin Only)</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Event Title</label>
+          <input id="evTitle" type="text" value="Weekend Tech Mega Deal" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Duration (Hours)</label>
+          <input id="evHours" type="number" value="24" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Product Name</label>
+          <input id="evProd" type="text" value="NVMe SSD 1TB Gen4" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Original Price (IDR)</label>
+          <input id="evOrigPrice" type="number" value="1500000" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Flash Sale Price (IDR)</label>
+          <input id="evSalePrice" type="number" value="799000" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Stock</label>
+            <input id="evStock" type="number" value="10" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Max/User</label>
+            <input id="evMaxQty" type="number" value="2" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+          </div>
+        </div>
+      </div>
+      <button onclick="createFlashSale()" class="px-5 py-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">Publish Flash Sale Event</button>
+    </section>
+  </main>
+  <script>
+    let token = localStorage.getItem('fs_token') || '';
+    let currentUser = JSON.parse(localStorage.getItem('fs_user') || 'null');
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `p-4 rounded-lg border text-sm font-medium ${
+        isError
+          ? 'bg-rose-950/80 border-rose-700 text-rose-200'
+          : 'bg-emerald-950/80 border-emerald-700 text-emerald-200'
+      }`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function updateAuthUI() {
+      const badge = document.getElementById('userBadge');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const authPanel = document.getElementById('authPanel');
+      if (token && currentUser) {
+        badge.textContent = `${currentUser.fullName} (${currentUser.role})`;
+        logoutBtn.classList.remove('hidden');
+        authPanel.classList.add('hidden');
+      } else {
+        badge.textContent = 'Not Logged In';
+        logoutBtn.classList.add('hidden');
+        authPanel.classList.remove('hidden');
+      }
+    }
+
+    function switchTab(tab) {
+      ['storefront', 'orders', 'admin'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = t === tab
+          ? 'px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm'
+          : 'px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold text-sm';
+      });
+      if (tab === 'storefront') loadActiveSales();
+      if (tab === 'orders') loadMyOrders();
+    }
+
+    async function register() {
+      const body = {
+        fullName: document.getElementById('authName').value || 'Demo User',
+        email: document.getElementById('authEmail').value,
+        password: document.getElementById('authPassword').value,
+        role: parseInt(document.getElementById('authRole').value)
+      };
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.message || 'Registration failed', true);
+      saveSession(data.data);
+      showToast(`Registered & logged in as ${data.data.role}!`);
+    }
+
+    async function login() {
+      const body = {
+        email: document.getElementById('authEmail').value,
+        password: document.getElementById('authPassword').value
+      };
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.message || 'Login failed', true);
+      saveSession(data.data);
+      showToast(`Welcome back, ${data.data.fullName}!`);
+    }
+
+    function saveSession(authData) {
+      token = authData.accessToken;
+      currentUser = authData;
+      localStorage.setItem('fs_token', token);
+      localStorage.setItem('fs_user', JSON.stringify(authData));
+      updateAuthUI();
+      loadActiveSales();
+    }
+
+    function logout() {
+      token = '';
+      currentUser = null;
+      localStorage.removeItem('fs_token');
+      localStorage.removeItem('fs_user');
+      updateAuthUI();
+      showToast('Logged out.');
+    }
+
+    async function loadActiveSales() {
+      const container = document.getElementById('eventsContainer');
+      const res = await fetch('/api/flash-sales/active');
+      const json = await res.json();
+      const events = json.data || [];
+      if (events.length === 0) {
+        container.innerHTML = `<div class="col-span-2 p-8 text-center bg-slate-900 border border-slate-800 rounded-xl text-slate-400">No active flash sale events right now. Login as Admin to create one!</div>`;
+        return;
+      }
+      container.innerHTML = events.map(ev => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="font-bold text-lg text-white">${ev.title}</h3>
+              <p class="text-xs text-slate-400">Ends: ${new Date(ev.endTime).toLocaleString()}</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400">LIVE</span>
+          </div>
+          <div class="space-y-3">
+            ${ev.items.map(item => `
+              <div class="p-4 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-4">
+                <div>
+                  <h4 class="font-semibold text-white">${item.productName}</h4>
+                  <div class="flex items-center gap-2 mt-1">
+                    <span class="text-xs line-through text-slate-500">Rp ${item.originalPrice.toLocaleString()}</span>
+                    <span class="text-base font-bold text-amber-400">Rp ${item.flashSalePrice.toLocaleString()}</span>
+                  </div>
+                  <p class="text-xs text-slate-400 mt-1">Stock: <b class="text-white">${item.availableStock}</b> / ${item.initialStock} • Max ${item.maxQtyPerUser}/user</p>
+                </div>
+                <button onclick="checkoutItem('${item.id}')" ${item.availableStock <= 0 ? 'disabled' : ''}
+                  class="px-4 py-2 rounded-lg font-bold text-sm ${
+                    item.availableStock > 0
+                      ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                  }">
+                  ${item.availableStock > 0 ? 'Buy Now' : 'Sold Out'}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+    async function checkoutItem(itemId) {
+      if (!token) return showToast('Please login as Customer first.', true);
+      const res = await fetch('/api/orders/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ items: [{ flashSaleItemId: itemId, quantity: 1 }] })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.message || 'Checkout failed', true);
+      showToast(`Order ${data.data.orderNumber} created! Go to "My Orders & Payment" to pay.`);
+      loadActiveSales();
+    }
+
+    async function loadMyOrders() {
+      const container = document.getElementById('ordersContainer');
+      if (!token) {
+        container.innerHTML = `<div class="p-6 bg-slate-900 border border-slate-800 rounded-xl text-slate-400 text-sm">Login as Customer to view your orders.</div>`;
+        return;
+      }
+      const res = await fetch('/api/orders/my-orders', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const json = await res.json();
+      if (!res.ok) return showToast(json.message || 'Failed to load orders', true);
+      const orders = json.data || [];
+      if (orders.length === 0) {
+        container.innerHTML = `<div class="p-6 bg-slate-900 border border-slate-800 rounded-xl text-slate-400 text-sm">No orders found yet.</div>`;
+        return;
+      }
+      container.innerHTML = orders.map(o => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold text-white">${o.orderNumber}</span>
+              <span class="px-2 py-0.5 rounded text-xs font-semibold ${
+                o.status === 'Paid' ? 'bg-emerald-500/20 text-emerald-400' :
+                o.status === 'Expired' ? 'bg-rose-500/20 text-rose-400' :
+                'bg-amber-500/20 text-amber-400'
+              }">${o.status}</span>
+            </div>
+            <p class="text-sm text-slate-300 mt-1">${o.items.map(i => `${i.productName} (x${i.quantity})`).join(', ')} — <b>Rp ${o.totalAmount.toLocaleString()}</b></p>
+            <p class="text-xs text-slate-500 mt-0.5">Expires: ${new Date(o.expiresAt).toLocaleString()}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            ${o.redirectUrl ? `<a href="${o.redirectUrl}" target="_blank" class="px-3 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold">Midtrans Snap URL</a>` : ''}
+            ${o.status === 'PendingPayment' ? `<button onclick="simulateWebhookPay('${o.orderNumber}', ${o.totalAmount})" class="px-3 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">Simulate Pay (SHA-512)</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function sha512Hex(text) {
+      const buf = await crypto.subtle.digest('SHA-512', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function simulateWebhookPay(orderNumber, totalAmount) {
+      const serverKey = document.getElementById('simServerKey').value.trim();
+      if (!serverKey) return showToast('Enter your Midtrans ServerKey above to generate a valid SHA-512 signature.', true);
+      const grossAmount = `${totalAmount}.00`;
+      const signature = await sha512Hex(`${orderNumber}200${grossAmount}${serverKey}`);
+      const res = await fetch('/api/webhooks/midtrans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transaction_id: `sim-tx-${Date.now()}`,
+          order_id: orderNumber,
+          gross_amount: grossAmount,
+          payment_type: 'bank_transfer',
+          transaction_status: 'settlement',
+          fraud_status: 'accept',
+          status_code: '200',
+          signature_key: signature
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.message || 'Webhook failed', true);
+      showToast(`Webhook verified! Order ${orderNumber} is now PAID.`);
+      loadMyOrders();
+    }
+
+    async function createFlashSale() {
+      if (!token) return showToast('Please login as Admin first.', true);
+      const now = new Date();
+      const hours = parseInt(document.getElementById('evHours').value) || 24;
+      const body = {
+        title: document.getElementById('evTitle').value,
+        startTime: now.toISOString(),
+        endTime: new Date(now.getTime() + hours * 3600000).toISOString(),
+        items: [{
+          productName: document.getElementById('evProd').value,
+          originalPrice: parseFloat(document.getElementById('evOrigPrice').value),
+          flashSalePrice: parseFloat(document.getElementById('evSalePrice').value),
+          initialStock: parseInt(document.getElementById('evStock').value),
+          maxQtyPerUser: parseInt(document.getElementById('evMaxQty').value)
+        }]
+      };
+      const res = await fetch('/api/flash-sales', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.message || 'Failed to create event', true);
+      showToast('Flash Sale event published!');
+      switchTab('storefront');
+    }
+
+    updateAuthUI();
+    loadActiveSales();
+  </script>
+</body>
+</html>
